@@ -65,6 +65,40 @@ trp --raw "..."
 Çeviride bir `[[n]]` placeholder'ı kaybolursa sessizce atılmaz — çıktının
 sonunda `[untranslated segments: ...]` bloğuna eklenir ve stderr'a uyarı basılır.
 
+## OpenCode plugin'i
+
+Repo içindeki `plugin/` dizini, OpenCode V2 için bir plugin içerir: Türkçe
+prompt'lar modele ulaşmadan **önce** İngilizce'ye çevrilir. Plugin, çeviriyi
+`trp --stdin` üzerinden yapar; böylece koruma katmanı, backend seçimi,
+fallback ve config tek bir yerde (Python CLI'da) kalır.
+
+- **Otomatik mod:** Türkçe görünen her prompt admission sırasında çevrilir.
+- **`/tr <metin>`:** Tek seferlik zorla çeviri.
+- **`/tr-off` / `/tr-on`:** Bu location için otomatik modu kapat/aç.
+- **`\` ile başlayan prompt:** Aynen gönderilir (baştaki `\` silinir).
+
+Kurulum için plugin dizinini global `~/.config/opencode/opencode.json`
+dosyasına ekle:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "/path/to/TRanslator/plugin",
+      "options": {
+        "auto": true,
+        "target": "en",
+        "trpPath": "trp",
+        "timeoutMs": 60000
+      }
+    }
+  ]
+}
+```
+
+Plugin `trp` çalışamazsa prompt'u çevirmeden gönderir (fail-open). Ayrıntılar
+ve tüm seçenekler: [`plugin/README.md`](plugin/README.md).
+
 ## Backend'ler
 
 | Backend | Gereklilik | Yol |

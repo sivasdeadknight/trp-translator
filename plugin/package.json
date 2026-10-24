@@ -1,0 +1,8 @@
+{
+  "name": "opencode-trp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode plugin: translate Turkish prompts to English with trp before they reach the model",
+  "exports": "./index.js"
+}
