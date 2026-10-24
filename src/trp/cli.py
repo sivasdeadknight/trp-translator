@@ -15,7 +15,7 @@ import sys
 
 from . import __version__
 from .backends import BackendError
-from .config import Config
+from .config import Config, ConfigError
 from .pipeline import build_backend, translate_prompt
 
 
@@ -78,9 +78,13 @@ def main(argv: list[str] | None = None) -> int:
         print("trp: boş prompt. Kullanım: trp \"Türkçe metin\"  veya  echo metin | trp --stdin", file=sys.stderr)
         return 2
 
-    config = Config.load()
-    if args.lang:
-        config.target = args.lang
+    try:
+        config = Config.load()
+        if args.lang:
+            config.target = args.lang
+    except ConfigError as exc:
+        print(f"trp: hata: {exc}", file=sys.stderr)
+        return 1
 
     try:
         result = _translate(text, config, args)

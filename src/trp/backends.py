@@ -124,6 +124,12 @@ class OllamaBackend:
             {
                 "model": self.model,
                 "stream": False,
+                # Reasoning models (qwen3.x) think by default; unless disabled
+                # they can burn the whole context on thought tokens and return
+                # an empty content. Transitional outputs are still stripped
+                # defensively in _clean_ollama_output.
+                "think": False,
+                "options": {"temperature": 0.1},
                 "messages": [
                     {"role": "system", "content": self._system_prompt()},
                     {"role": "user", "content": text},
@@ -150,7 +156,17 @@ class OllamaBackend:
             content = data["message"]["content"]
         except (KeyError, TypeError) as exc:
             raise BackendError(f"ollama yanıtında mesaj içeriği yok: {data!r}") from exc
-        return _clean_ollama_output(content)
+        if data.get("done_reason") == "length":
+            raise BackendError(
+                "ollama cevabı context sınırına takıldı (done_reason=length). "
+                f"Daha küçük prompt dene veya model için 'num_ctx' artır."
+            )
+        result = _clean_ollama_output(content)
+        if not result:
+            raise BackendError(
+                "ollama boş çeviri döndürdü."
+            )
+        return result
 
 
 _THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S | re.I)

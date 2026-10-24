@@ -12,6 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+class ConfigError(Exception):
+    """Raised for unreadable/invalid config; the CLI turns this into a friendly message."""
+
+
 @dataclass
 class Config:
     backend: str = "argos"
@@ -33,8 +37,11 @@ class Config:
                 path = Path(config_home) / "trp" / "config.toml"
         data: dict = {}
         if path.is_file():
-            with path.open("rb") as fh:
-                data = tomllib.load(fh)
+            try:
+                with path.open("rb") as fh:
+                    data = tomllib.load(fh)
+            except tomllib.TOMLDecodeError as exc:
+                raise ConfigError(f"{path} TOML olarak çözümlenemedi: {exc}") from exc
         known = {f.name for f in cls.__dataclass_fields__.values()}
         values = {key: value for key, value in data.items() if key in known}
         return cls(**values)

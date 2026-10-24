@@ -69,13 +69,17 @@ sonunda `[untranslated segments: ...]` bloğuna eklenir ve stderr'a uyarı bası
 
 | Backend | Gereklilik | Yol |
 |---|---|---|
-| `argos` (varsayılan) | tr→en Argos model paketi (~110 MB, tek sefer) | offline; placeholder'lı koruma pipeline'ı |
-| `ollama` (opsiyonel) | Ollama + kurulu model (örn. `ollama pull qwen3:4b`) | lokal HTTP; "kodu koru, yalnızca çeviri ver" instrüksiyonu |
+| `argos` | tr→en Argos model paketi (~110 MB, tek sefer) | offline; placeholder'lı koruma pipeline'ı |
+| `ollama` (kalite tercihi) | Ollama + kurulu model (örn. qwen3.5:4b) | lokal HTTP; "kodu koru, yalnızca çeviri ver" instrüksiyonu; `think:false` + düşük sıcaklık |
 
 Argos küçük bir modeldir: kısa emir cümlelerinde iyi, ortaca uzun/karmaşık
-girişlerde düz kalabilir. Ollama fallback'i tam bu durum için tasarlandı.
-Bir backend başarısız olursa ikincisini denemek için config'te `fallback`
-anahtarını kullanabilirsin.
+girişlerde düz kalabilir; konuşma dilini çoğu zaman batırır. **Ollama hem
+daha hızlı hem daha doğruysa backend ve fallback'i terse çevir:**
+```toml
+backend  = "ollama"
+fallback = "argos"
+```
+Bir backend başarısız olursa ikinci backend'e otomatik düşer.
 
 ## Config
 
