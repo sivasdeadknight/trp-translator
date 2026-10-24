@@ -1,0 +1,40 @@
+"""Config file loading for trp.
+
+Config lives at ${TRP_CONFIG} or ${XDG_CONFIG_HOME:-~/.config}/trp/config.toml.
+Unknown keys are ignored; every key has a default, so an empty config is valid.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class Config:
+    backend: str = "argos"
+    fallback: str = ""  # e.g. "ollama" — tried automatically if the backend fails
+    source: str = "tr"
+    target: str = "en"
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:4b"
+    ollama_timeout: float = 180.0
+
+    @classmethod
+    def load(cls, path: Path | None = None) -> "Config":
+        if path is None:
+            env = os.environ.get("TRP_CONFIG")
+            if env:
+                path = Path(env)
+            else:
+                config_home = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+                path = Path(config_home) / "trp" / "config.toml"
+        data: dict = {}
+        if path.is_file():
+            with path.open("rb") as fh:
+                data = tomllib.load(fh)
+        known = {f.name for f in cls.__dataclass_fields__.values()}
+        values = {key: value for key, value in data.items() if key in known}
+        return cls(**values)

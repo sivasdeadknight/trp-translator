@@ -1,0 +1,174 @@
+"""Translation backends.
+
+ArgosBackend  - local, offline, free. First choice.
+OllamaBackend - optional fallback; needs ollama + a model installed locally,
+                but handles nuance and jargon far better than the small Argos
+                model. Receives the raw prompt and preserves code-like text
+                via instructions instead of placeholders.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import urllib.error
+import urllib.request
+
+
+class BackendError(RuntimeError):
+    """Raised when a backend cannot translate; the CLI turns this into a clean stderr message."""
+
+
+_LANG_NAMES = {
+    "en": "English",
+    "zh": "Simplified Chinese",
+}
+
+
+class ArgosBackend:
+    """Local argostranslate (OpenNMT via ctranslate2). No network at translate time."""
+
+    name = "argos"
+    needs_protection = True
+
+    def __init__(self, source: str = "tr", target: str = "en"):
+        os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
+
+        from argostranslate import package as argos_package
+        from argostranslate import translate as argos_translate
+
+        logging.getLogger("argostranslate").setLevel(logging.ERROR)
+
+        self.source = source
+        self.target = target
+        self._ensure_pair(argos_package)
+        self._translation = argos_translate.get_translation_from_codes(source, target)
+
+    def _ensure_pair(self, argos_package) -> None:
+        installed = any(
+            p.from_code == self.source and p.to_code == self.target
+            for p in argos_package.get_installed_packages()
+        )
+        if installed:
+            return
+        try:
+            argos_package.update_package_index()
+            candidates = [
+                p
+                for p in argos_package.get_available_packages()
+                if p.from_code == self.source and p.to_code == self.target
+            ]
+        except (urllib.error.URLError, OSError) as exc:
+            raise BackendError(
+                f"'{self.source}->{self.target}' Argos modeli kurulu değil ve paket "
+                f"indeksine ulaşılamadı ({exc}). İnternet bağlantısı olmadan ilk "
+                "kurulum yapılamaz; modelin daha önce kurulmuş olması gerekir."
+            ) from exc
+        if not candidates:
+            raise BackendError(
+                f"Argos paket indeksinde {self.source}->{self.target} çevirisi yok. "
+                f"--lang en kullan veya backend olarak ollama ayarla."
+            )
+        model = candidates[0]
+        print(
+            f"trp: '{model.from_name}' -> '{model.to_name}' modeli indiriliyor (tek seferlik)...",
+            file=__import__("sys").stderr,
+        )
+        argos_package.install_from_path(model.download())
+
+    def translate(self, text: str) -> str:
+        result = self._translation.translate(text)
+        if not result.strip():
+            raise BackendError("argos boş çeviri döndürdü (metin çok kısa olabilir)")
+        return result
+
+
+class OllamaBackend:
+    """Local Ollama server. Needs an installed model (see README). No placeholders: the
+    model is instructed to leave code-like segments intact."""
+
+    name = "ollama"
+    needs_protection = False
+
+    def __init__(
+        self,
+        source: str = "tr",
+        target: str = "en",
+        url: str = "http://localhost:11434",
+        model: str = "qwen3:4b",
+        timeout: float = 180.0,
+    ):
+        self.source = source
+        self.target = target
+        self.url = url.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+
+    def _system_prompt(self) -> str:
+        target_name = _LANG_NAMES.get(self.target, self.target)
+        return (
+            "You are a translation engine. Translate the user's text from "
+            f"{self.source} to {target_name}. "
+            "Rules:\n"
+            "- Output ONLY the translated text; no preamble, no explanations.\n"
+            "- Keep fenced code blocks, inline code, file paths, URLs, commands, "
+            "CLI flags, identifiers and technical terms exactly as written.\n"
+            "- Preserve line structure and every code segment.\n"
+            "- Do not add or remove content."
+        )
+
+    def translate(self, text: str) -> str:
+        payload = json.dumps(
+            {
+                "model": self.model,
+                "stream": False,
+                "messages": [
+                    {"role": "system", "content": self._system_prompt()},
+                    {"role": "user", "content": text},
+                ],
+            }
+        ).encode()
+        request = urllib.request.Request(
+            f"{self.url}/api/chat",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = json.loads(response.read())
+        except urllib.error.URLError as exc:
+            raise BackendError(
+                f"ollama sunucusuna ulaşılamadı ({exc}). Ollama kurulu ve çalışıyor "
+                f"mu? ('ollama list' ile model var mı kontrol et; paralel: "
+                f"'ollama pull {self.model}')"
+            ) from exc
+        except (KeyError, json.JSONDecodeError) as exc:
+            raise BackendError(f"ollama yanıtı beklenmedik biçimde: {exc}") from exc
+        try:
+            content = data["message"]["content"]
+        except (KeyError, TypeError) as exc:
+            raise BackendError(f"ollama yanıtında mesaj içeriği yok: {data!r}") from exc
+        return _clean_ollama_output(content)
+
+
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S | re.I)
+_OPEN_THINK_RE = re.compile(r"^\s*<think>.*?(?:</think>|$)", re.S | re.I)
+_FENCE_RE = re.compile(r"^\s*```[a-zA-Z]*\n(.*?)\n```\s*$", re.S)
+_PREAMBLE_RE = re.compile(
+    r"^(?:here(?:'s| is) the translation(?: of .+?)?|ceviri|translation)\s*[:\-–]\s*",
+    re.I,
+)
+
+
+def _clean_ollama_output(content: str) -> str:
+    """Strip reasoning dumps, wrapping fences and 'Here is the translation:' noise."""
+    content = _THINK_RE.sub("", content)
+    content = _OPEN_THINK_RE.sub("", content)
+    content = content.strip()
+    fence = _FENCE_RE.match(content)
+    if fence:
+        content = fence.group(1).strip()
+    content = _PREAMBLE_RE.sub("", content)
+    return content.strip()
