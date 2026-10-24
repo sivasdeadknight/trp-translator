@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Sivas
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of trp. See COPYING for the full license text.
+
 """trp vendored stub for the real `spacy` package.
 
 argostranslate imports spacy in a try/except (optional) and only *uses* it for

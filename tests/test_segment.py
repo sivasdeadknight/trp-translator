@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Sivas
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of trp. See COPYING for the full license text.
+
 """Unit tests for segment.py — pure, no argostranslate required.
 
 The core invariant: protect() -> restore() round-trips byte-identically, and

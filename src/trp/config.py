@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Sivas
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of trp. See COPYING for the full license text.
+
 """Config file loading for trp.
 
 Config lives at ${TRP_CONFIG} or ${XDG_CONFIG_HOME:-~/.config}/trp/config.toml.

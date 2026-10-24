@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Sivas
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of trp. See COPYING for the full license text.
+
 """Code/identifier protection for prompt translation.
 
 Splits a prompt into translatable prose and protected segments (fenced code

@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Sivas
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of trp. See COPYING for the full license text.
+
 /**
  * Pure helpers for the trp OpenCode plugin: Turkish detection, mention
  * remapping, and the `trp --stdin` subprocess bridge.

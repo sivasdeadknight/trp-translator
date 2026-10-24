@@ -2,6 +2,8 @@
 name = "trp"
 version = "0.1.0"
 description = "Turkish -> English prompt translator CLI for OpenCode (local Argos, optional Ollama)"
+license = "GPL-3.0-or-later"
+license-files = ["COPYING"]
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

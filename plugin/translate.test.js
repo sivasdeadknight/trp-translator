@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Sivas
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of trp. See COPYING for the full license text.
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

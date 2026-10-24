@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Sivas
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of trp. See COPYING for the full license text.
+
 """trp CLI — Turkish -> English prompt translator for OpenCode.
 
 Examples:

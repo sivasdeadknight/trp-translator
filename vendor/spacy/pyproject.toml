@@ -2,6 +2,7 @@
 name = "spacy"
 version = "0.0.0"
 description = "trp vendored spacy stub: satisfies argostranslate's optional import without heavy deps"
+license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = []
 

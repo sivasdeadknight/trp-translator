@@ -164,6 +164,19 @@ Bu yüzden `vendor/stanza` ve `vendor/spacy` altında küçük stub'lar sağlıy
   `--backend ollama` önerilir.
 - `--run` çeviri metnini stderr'da gösterir; opencode stdout'u sana kalır.
 
+## Lisans
+
+Copyright (C) 2026 Sivas.
+
+Bu proje **GNU General Public License, sürüm 3 veya sonrası**
+(`GPL-3.0-or-later`) altında lisanslanmıştır. Lisansın tam metni
+[`COPYING`](COPYING) dosyasındadır.
+
+Bu program özgür yazılımdır: değiştirebilir ve dağıtabilirsiniz; ancak
+dağıttığınız değiştirilmiş sürümler de aynı lisans altında olmalıdır.
+Program, yürürlükteki yasaların izin verdiği ölçüde **hiçbir garanti
+verilmeksizin** sunulur.
+
 ## Geliştirme
 
 ```bash

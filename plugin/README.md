@@ -84,6 +84,14 @@ protection layer.
 - The plugin has no npm dependencies and is plain ESM JavaScript, matching the
   V2 plugin contract.
 
+## License
+
+Copyright (C) 2026 Sivas.
+
+This plugin is part of trp and is licensed under the GNU General Public
+License, version 3 or later (`GPL-3.0-or-later`). See [`../COPYING`](../COPYING)
+for the full license text.
+
 ## Test
 
 ```bash

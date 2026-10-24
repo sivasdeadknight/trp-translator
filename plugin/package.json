@@ -4,5 +4,6 @@
   "private": true,
   "type": "module",
   "description": "OpenCode plugin: translate Turkish prompts to English with trp before they reach the model",
+  "license": "GPL-3.0-or-later",
   "exports": "./index.js"
 }
