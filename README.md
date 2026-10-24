@@ -70,16 +70,19 @@ sonunda `[untranslated segments: ...]` bloğuna eklenir ve stderr'a uyarı bası
 | Backend | Gereklilik | Yol |
 |---|---|---|
 | `argos` | tr→en Argos model paketi (~110 MB, tek sefer) | offline; placeholder'lı koruma pipeline'ı |
-| `ollama` (kalite tercihi) | Ollama + kurulu model (örn. qwen3.5:4b) | lokal HTTP; "kodu koru, yalnızca çeviri ver" instrüksiyonu; `think:false` + düşük sıcaklık |
+| `ollama` (önerilen) | Ollama + çeviri modeli: **`translategemma:4b`** (`ollama pull translategemma:4b`) | lokal HTTP; model adı `translategemma` içeriyorsa resmi TranslateGemma template'i otomatik kullanılır |
 
-Argos küçük bir modeldir: kısa emir cümlelerinde iyi, ortaca uzun/karmaşık
-girişlerde düz kalabilir; konuşma dilini çoğu zaman batırır. **Ollama hem
-daha hızlı hem daha doğruysa backend ve fallback'i terse çevir:**
+TranslateGemma çeviriye özel eğitilmiş bir modeldir; genel amaçlı modellere
+(qwen vb.) göre belirgin şekilde daha doğal ve sadıktır, üstelik konuşma
+dilini de bozmaz. `trp`, modeli `translategemma` adıyla görünce resmi
+prompt template'ini (`Turkish (tr) → English (en)` başlıklı) kendisi kurar;
+`ollama_prompt = "generic"` ile genel template'e dönebilirsin. Önerilen config:
+
 ```toml
-backend  = "ollama"
-fallback = "argos"
+backend      = "ollama"
+fallback     = "argos"
+ollama_model = "translategemma:4b"
 ```
-Bir backend başarısız olursa ikinci backend'e otomatik düşer.
 
 ## Config
 

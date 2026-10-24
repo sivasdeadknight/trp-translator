@@ -17,6 +17,7 @@ def build_backend(name: str, config: Config) -> ArgosBackend | OllamaBackend:
             url=config.ollama_url,
             model=config.ollama_model,
             timeout=config.ollama_timeout,
+            prompt_style=config.ollama_prompt,
         )
     raise BackendError(f"bilinmeyen backend: {name!r} (argos | ollama)")
 

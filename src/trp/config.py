@@ -24,6 +24,7 @@ class Config:
     target: str = "en"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:4b"
+    ollama_prompt: str = "auto"  # auto | generic | translategemma
     ollama_timeout: float = 180.0
 
     @classmethod

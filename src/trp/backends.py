@@ -21,10 +21,22 @@ class BackendError(RuntimeError):
     """Raised when a backend cannot translate; the CLI turns this into a clean stderr message."""
 
 
-_LANG_NAMES = {
-    "en": "English",
-    "zh": "Simplified Chinese",
+_LANG_INFO = {
+    "en": ("English", "en"),
+    "tr": ("Turkish", "tr"),
+    "zh": ("Simplified Chinese", "zh"),
 }
+
+# Official prompt template for the TranslateGemma Ollama model
+# (https://ollama.com/library/translategemma). Dedicated MT models follow
+# their published template best; keep it byte-faithful.
+_TRANSLATEGEMMA_TEMPLATE = (
+    "You are a professional {src} ({src_code}) to {tgt} ({tgt_code}) translator. "
+    "Your goal is to accurately convey the meaning and nuances of the original "
+    "{src} text while adhering to {tgt} grammar, vocabulary, and cultural sensitivities.\n"
+    "Produce only the {tgt} translation, without any additional explanations or commentary. "
+    "Please translate the following {src} text into {tgt}:\n\n\n{text} "
+)
 
 
 class ArgosBackend:
@@ -99,18 +111,47 @@ class OllamaBackend:
         url: str = "http://localhost:11434",
         model: str = "qwen3:4b",
         timeout: float = 180.0,
+        prompt_style: str = "auto",
     ):
         self.source = source
         self.target = target
         self.url = url.rstrip("/")
         self.model = model
         self.timeout = timeout
+        self.prompt_style = self._resolve_prompt_style(prompt_style)
+
+    def _resolve_prompt_style(self, requested: str) -> str:
+        if requested in ("generic", "translategemma"):
+            return requested
+        if requested != "auto":
+            raise BackendError(
+                f"bilinmeyen ollama_prompt değeri: {requested!r} (auto | generic | translategemma)"
+            )
+        return "translategemma" if "translategemma" in self.model.lower() else "generic"
+
+    def _messages(self, text: str) -> list[dict]:
+        if self.prompt_style == "translategemma":
+            src_name, src_code = _LANG_INFO.get(self.source, (self.source, self.source))
+            tgt_name, tgt_code = _LANG_INFO.get(self.target, (self.target, self.target))
+            prompt = _TRANSLATEGEMMA_TEMPLATE.format(
+                src=src_name,
+                src_code=src_code,
+                tgt=tgt_name,
+                tgt_code=tgt_code,
+                text=text,
+            )
+            return [{"role": "user", "content": prompt}]
+        return [
+            {"role": "system", "content": self._system_prompt()},
+            {"role": "user", "content": text},
+        ]
 
     def _system_prompt(self) -> str:
-        target_name = _LANG_NAMES.get(self.target, self.target)
+        source_name = _LANG_INFO.get(self.source, (self.source, self.source))[0]
+        target_name = _LANG_INFO.get(self.target, (self.target, self.target))[0]
         return (
             "You are a translation engine. Translate the user's text from "
-            f"{self.source} to {target_name}. "
+            f"{source_name} to {target_name}. "
             "Rules:\n"
             "- Output ONLY the translated text; no preamble, no explanations.\n"
             "- Keep fenced code blocks, inline code, file paths, URLs, commands, "
