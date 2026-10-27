@@ -116,8 +116,46 @@ Sesli girişle ilgili notlar:
   veya `--backend argos` kullan.
 - Konuşmaya “kayıt hazır” mesajından sonra başla; uzun sessizliklerde Whisper
   halüsinasyon üretebilir.
-- OpenCode TUI'sinin kendi sesli girişi yok. `--voice --run` çeviriyi ayrı bir
-  `opencode run` oturumuna gönderir; mevcut TUI'ye otomatik yazmaz.
+- TUI dışında kullanmak için `--voice --run` çeviriyi ayrı bir `opencode run`
+  oturumuna gönderir.
+
+### OpenCode TUI'de mikrofon
+
+`plugin/` içindeki TUI eklentisi prompt alanının alt satırına, sağ uca bir
+`mic` düğmesi ekler. Düğmeye tıkla veya `<leader>v` (`ctrl+x v`) ile kaydı
+başlat; tekrar tıkla / aynı tuşa bas ile durdur ve çevir. Kayıt sırasında
+`Escape` iptal eder. İngilizce çeviri, prompt imlecinin olduğu yere eklenir;
+mevcut metin korunur. Göndermek için normal şekilde `Enter`'a bas.
+
+Kayıt ve yazıya çevirme `trp --voice` içinde kalır; TUI yalnızca süreci
+başlatıp durdurur. Ses buluta gönderilmez. `trp` ve ses bağımlılıkları
+kurulu olmalı (`uv tool install --force --editable '.[voice]'` ve
+`parecord`). Durdurduktan sonra `… en` görünürken Whisper çalışıyordur;
+ilk kayıt model indirmesi yüzünden uzun sürebilir.
+
+TUI seçenekleri `~/.config/opencode/cli.json` dosyasından verilir;
+`opencode.json` seçenekleri sunucu tarafına gider ve otomatik yüklenen TUI
+eklentisine aktarılmaz:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "/path/to/TRanslator/plugin",
+      "options": {
+        "trpPath": "/home/you/.local/bin/trp",
+        "voiceKeybind": "<leader>v"
+      }
+    }
+  ]
+}
+```
+
+`trp` PATH'teyse ve varsayılan tuş uygunsa `cli.json` gerekmez. `TRP_PATH`
+ortam değişkeni de `trpPath` yokken kullanılır. Sunucu tarafındaki
+`opencode.json` kaydı (otomatik çeviri, `/tr`) olduğu gibi kalır. Eklenen
+metin zaten İngilizce olduğu için sunucu tarafındaki otomatik çeviri ona
+dokunmaz.
 
 ## OpenCode plugin'i
 
@@ -245,6 +283,7 @@ verilmeksizin** sunulur.
 ## Geliştirme
 
 ```bash
-uv run pytest          # segmentasyon birim testleri (argostranslate gerekmez)
-uv run trp "deneme"    # venv içinden çalıştır
+uv run pytest                 # segmentasyon ve ses birim testleri (argostranslate gerekmez)
+node --test plugin/*.test.js  # sunucu plugin'i ve TUI ses denetleyicisi
+uv run trp "deneme"           # venv içinden çalıştır
 ```

@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import io
+import os
+import socket
 import sys
 import types
 import wave
@@ -178,12 +180,64 @@ def test_record_audio_requires_parecord(monkeypatch, tmp_path):
         record_audio(tmp_path / "prompt.wav", seconds=0.01)
 
 
-def test_record_audio_requires_terminal_without_seconds(monkeypatch, tmp_path):
+def test_record_audio_requires_terminal_or_pipe_without_seconds(monkeypatch, tmp_path):
     monkeypatch.setattr(voice.shutil, "which", lambda _name: "/usr/bin/parecord")
     monkeypatch.setattr(voice.sys, "stdin", io.StringIO())
 
     with pytest.raises(VoiceError, match="--seconds"):
         record_audio(tmp_path / "prompt.wav")
+
+
+def test_record_audio_rejects_regular_file_stdin(monkeypatch, tmp_path):
+    monkeypatch.setattr(voice.shutil, "which", lambda _name: "/usr/bin/parecord")
+    regular = (tmp_path / "input.txt").open("w+")
+    monkeypatch.setattr(voice.sys, "stdin", regular)
+    try:
+        with pytest.raises(VoiceError, match="--seconds"):
+            record_audio(tmp_path / "prompt.wav")
+    finally:
+        regular.close()
+
+
+def test_record_audio_accepts_piped_stdin(monkeypatch, tmp_path):
+    monkeypatch.setattr(voice.shutil, "which", lambda _name: "/usr/bin/parecord")
+    monkeypatch.setattr(voice.subprocess, "Popen", FakeProcess)
+    monkeypatch.setattr(voice, "STARTUP_GRACE_SECONDS", 0)
+    read_fd, write_fd = os.pipe()
+    reader = os.fdopen(read_fd, "r")
+    monkeypatch.setattr(voice.sys, "stdin", reader)
+    try:
+        os.write(write_fd, b"\n")
+        os.close(write_fd)
+        write_fd = -1
+        destination = tmp_path / "prompt.wav"
+
+        assert record_audio(destination) == destination
+        assert destination.is_file()
+    finally:
+        reader.close()
+        if write_fd >= 0:
+            os.close(write_fd)
+
+
+def test_record_audio_accepts_socketpair_stdin(monkeypatch, tmp_path):
+    # Node gives child stdio a socketpair, not a FIFO.
+    monkeypatch.setattr(voice.shutil, "which", lambda _name: "/usr/bin/parecord")
+    monkeypatch.setattr(voice.subprocess, "Popen", FakeProcess)
+    monkeypatch.setattr(voice, "STARTUP_GRACE_SECONDS", 0)
+    child, parent = socket.socketpair()
+    reader = os.fdopen(os.dup(child.fileno()), "r")
+    monkeypatch.setattr(voice.sys, "stdin", reader)
+    try:
+        parent.sendall(b"\n")
+        destination = tmp_path / "prompt.wav"
+
+        assert record_audio(destination) == destination
+        assert destination.is_file()
+    finally:
+        reader.close()
+        child.close()
+        parent.close()
 
 
 def test_record_audio_enter_stops_recording(monkeypatch, tmp_path):

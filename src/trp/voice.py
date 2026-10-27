@@ -12,8 +12,10 @@ install stays lean.
 
 from __future__ import annotations
 
+import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -67,6 +69,23 @@ def _write_wav(raw_path: Path, destination: Path, sample_rate: int) -> None:
         output.writeframes(data)
 
 
+def _stdin_can_stop_recording() -> bool:
+    """True when stdin can deliver the Enter that stops a recording.
+
+    A terminal works interactively; a pipe, FIFO or socketpair lets another
+    process (for example the OpenCode TUI plugin) send the newline. Node uses a
+    socketpair for child stdio pipes, so both kinds are accepted. `/dev/null`
+    and regular files would hit EOF immediately, so they are rejected up front.
+    """
+    if sys.stdin.isatty():
+        return True
+    try:
+        mode = os.fstat(sys.stdin.fileno()).st_mode
+    except (AttributeError, OSError, ValueError):
+        return False
+    return stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)
+
+
 def record_audio(
     destination: Path,
     *,
@@ -77,8 +96,8 @@ def record_audio(
     """Record a mono 16 kHz WAV to `destination`.
 
     With `seconds`, recording stops automatically; otherwise it stops when the
-    user presses Enter (stdin must be a terminal). `device` is a PulseAudio
-    source name; an empty string uses the default source.
+    user presses Enter, or when a newline arrives on a piped stdin. `device` is
+    a PulseAudio source name; an empty string uses the default source.
     """
     if shutil.which("parecord") is None:
         raise VoiceError(
@@ -87,9 +106,10 @@ def record_audio(
         )
     if seconds is not None and seconds <= 0:
         raise VoiceError("kayıt süresi sıfırdan büyük olmalı.")
-    if seconds is None and not sys.stdin.isatty():
+    if seconds is None and not _stdin_can_stop_recording():
         raise VoiceError(
-            "Enter ile durdurmak için terminal gerekli; terminal yoksa --seconds N kullan."
+            "Enter ile durdurmak için terminal ya da açık bir stdin bağlantısı gerekli; "
+            "yoksa --seconds N kullan."
         )
 
     raw_path = destination.with_suffix(".pcm")
@@ -112,7 +132,8 @@ def record_audio(
             raise VoiceError(f"kayıt başlatılamadı{': ' + detail if detail else '.'}")
 
         if seconds is None:
-            print("trp: kayıt hazır — konuş, bitirince Enter'a bas.", file=sys.stderr)
+            # flush: stderr can be block-buffered when the TUI pipes it.
+            print("trp: kayıt hazır — konuş, bitirince Enter'a bas.", file=sys.stderr, flush=True)
             try:
                 input()
             except EOFError:
