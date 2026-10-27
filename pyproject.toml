@@ -1,7 +1,7 @@
 [project]
 name = "trp"
 version = "0.1.0"
-description = "Turkish -> English prompt translator CLI for OpenCode (local Argos, optional Ollama)"
+description = "Turkish -> English prompt translator CLI for OpenCode (local Argos, optional Ollama and Whisper voice input)"
 license = "GPL-3.0-or-later"
 license-files = ["COPYING"]
 readme = "README.md"
@@ -16,6 +16,13 @@ dependencies = [
 
 [project.scripts]
 trp = "trp.cli:main"
+
+[project.optional-dependencies]
+voice = [
+    # faster-whisper 1.2.1 calls av.open(metadata_errors=...), removed in PyAV 19.
+    "av<19",
+    "faster-whisper>=1.2.1",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]

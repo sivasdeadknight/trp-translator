@@ -30,6 +30,12 @@ class Config:
     ollama_model: str = "qwen3:4b"
     ollama_prompt: str = "auto"  # auto | generic | translategemma
     ollama_timeout: float = 180.0
+    voice_model: str = "large-v3-turbo"  # faster-whisper model name or local path
+    voice_language: str = "tr"  # empty string = auto-detect
+    voice_device: str = "cpu"
+    voice_compute_type: str = "int8"
+    voice_prompt: str = "OpenCode, trp, session_move, TypeScript, Python, CLI, plugin."
+    voice_mic: str = ""  # PulseAudio/PipeWire source; empty = default source
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Config":

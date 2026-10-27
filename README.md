@@ -15,6 +15,12 @@ Python 3.12 ve [uv](https://docs.astral.sh/uv/) gerekir.
 ```bash
 uv sync                      # bağımlılıklar (lokal; torch yok)
 uv tool install --editable . # `trp` komutunu PATH'e kurar
+
+# sesli giriş için (faster-whisper; torch yine yok)
+uv tool install --force --editable '.[voice]'
+
+# repo içinde geliştiriyorsan
+uv sync --extra voice
 ```
 
 İlk çeviri, Argos'un tr→en model paketini (~110 MB) indirip önbelleğe kurar
@@ -64,6 +70,54 @@ trp --raw "..."
 
 Çeviride bir `[[n]]` placeholder'ı kaybolursa sessizce atılmaz — çıktının
 sonunda `[untranslated segments: ...]` bloğuna eklenir ve stderr'a uyarı basılır.
+
+## Sesli giriş (lokal Whisper)
+
+Türkçe konuşup doğrudan İngilizce prompt üretebilirsin. Kayıt `parecord`
+(PulseAudio/PipeWire) ile yapılır; yazıya çevirme tamamen lokaldir
+(`faster-whisper`, CPU, int8). Ses hiçbir bulut servisine gönderilmez.
+
+```bash
+trp --voice                  # konuş; bitirince Enter
+trp --voice --seconds 8      # 8 saniye kaydet
+trp --voice-file kayit.wav   # var olan kaydı yazıya çevir
+trp --voice --run            # çeviriyi `opencode run` ile gönder
+trp --voice --voice-model small   # tek seferlik hızlı model
+```
+
+Türkçe transkript stderr'a, İngilizce çeviri stdout'a yazılır:
+
+```text
+trp: kayıt hazır — konuş, bitirince Enter'a bas.
+trp: yazıya çevriliyor (Whisper large-v3-turbo)...
+trp: TR: şu bugı düzelt ve testleri koştur
+fix this bug and run the tests
+```
+
+Varsayılan model `large-v3-turbo`; ilk sesli kullanımda ~1.6 GB model
+Hugging Face önbelleğine (`~/.cache/huggingface`) indirilir. Daha hızlı ve
+hafif bir seçenek için `voice_model = "small"` (~466 MB) kullanabilirsin.
+Bu makinede (Ryzen 5 5600X, CPU/int8) ölçülen yaklaşık değerler:
+
+| Model | İndirme | RAM (peak) | 17 s ses | Not |
+|---|---:|---:|---:|---|
+| `small` | ~466 MB | ~0.6 GB | ~2–3 s | en hızlı |
+| `large-v3-turbo` | ~1.6 GB | ~1.7 GB | ~6–7 s | varsayılan, daha doğru |
+
+`parecord` yoksa PulseAudio/PipeWire araçlarını kur (`pulseaudio-utils`).
+Mikrofon kaynağını değiştirmek için `pactl list short sources` çıktısındaki
+adı `voice_mic` ayarına yaz.
+
+Sesli girişle ilgili notlar:
+
+- Whisper, konuşulan identifier'ları yanlış yazabilir (`session_move` →
+  “session move”). Transkript stderr'da görünür; göndermeden önce kontrol et.
+- Whisper ve Ollama aynı RAM'i paylaşır. Bellek darsa `voice_model = "small"`
+  veya `--backend argos` kullan.
+- Konuşmaya “kayıt hazır” mesajından sonra başla; uzun sessizliklerde Whisper
+  halüsinasyon üretebilir.
+- OpenCode TUI'sinin kendi sesli girişi yok. `--voice --run` çeviriyi ayrı bir
+  `opencode run` oturumuna gönderir; mevcut TUI'ye otomatik yazmaz.
 
 ## OpenCode plugin'i
 
@@ -130,6 +184,12 @@ target    = "en"
 ollama_url     = "http://localhost:11434"
 ollama_model   = "qwen3:4b"
 ollama_timeout = 180.0
+voice_model        = "large-v3-turbo"  # tiny/base/small/medium/large-v3-turbo veya lokal dizin
+voice_language     = "tr"             # "" = otomatik algıla
+voice_device       = "cpu"            # "cuda" varsa GPU
+voice_compute_type = "int8"           # CPU için int8; GPU için float16
+voice_prompt       = "OpenCode, trp, session_move, TypeScript, Python, CLI, plugin."
+voice_mic          = ""               # PulseAudio source adı; "" = varsayılan mikrofon
 ```
 
 `TRP_CONFIG=/yol/config.toml` ile alternatif konum verilir.
@@ -149,6 +209,11 @@ Bu yüzden `vendor/stanza` ve `vendor/spacy` altında küçük stub'lar sağlıy
 `uv` bu isimleri workspace kaynaklarından çözümler, torch yüklenmez ve her
 `trp` çağrısı ~0.2 s'de başlar. Stub'lar normal akışta hiç çağrılmaz; bir gün
 çağrılırlarsa anlamlı bir hata fırlatır (sessiz bozukluk yok).
+
+`voice` extra'sı da torch getirmez: `faster-whisper` CTranslate2 + PyAV
+kullanır ve yalnızca `'.[voice]'` ile kurulur. `av<19` sabitlendi; çünkü
+`faster-whisper` 1.2.1, PyAV 19'da kaldırılan `metadata_errors` parametresini
+kullanıyor.
 
 ## Limitasyonlar
 
